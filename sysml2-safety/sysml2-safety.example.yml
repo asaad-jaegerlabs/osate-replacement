@@ -1,0 +1,13 @@
+# sysml2-safety.yml -- Failure gate configuration
+gates:
+  fha:
+    fail_on_new_catastrophic: true
+    fail_on_new_hazardous: true
+  fta:
+    fail_on_single_point_failure: true
+    min_cut_set_order: 2
+  latency:
+    fail_on_violation: true
+  resource_budget:
+    fail_on_overallocation: true
+    warn_threshold_pct: 80

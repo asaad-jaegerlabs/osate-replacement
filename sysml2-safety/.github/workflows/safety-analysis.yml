@@ -1,0 +1,62 @@
+name: Safety Analysis
+
+on:
+  push:
+    branches: [main]
+    paths: ['models/**/*.sysml', 'sysml2-safety/**', '.github/workflows/safety-analysis.yml']
+  pull_request:
+    paths: ['models/**/*.sysml', 'sysml2-safety/**']
+
+jobs:
+  validate:
+    name: Validate SysML v2 Models
+    runs-on: ubuntu-latest
+    env:
+      SYSIDE_LICENSE_KEY: ${{ secrets.SYSIDE_LICENSE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install syside && pip install ./sysml2-safety
+      - run: python -m sysml2_safety check models/
+
+  analyze:
+    name: Run Safety Analyses
+    needs: validate
+    runs-on: ubuntu-latest
+    env:
+      SYSIDE_LICENSE_KEY: ${{ secrets.SYSIDE_LICENSE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install syside && pip install ./sysml2-safety
+      - run: |
+          python -m sysml2_safety analyze models/ --all \
+            --format json,markdown \
+            --output reports/
+      - uses: actions/upload-artifact@v4
+        with: { name: safety-reports, path: reports/ }
+
+  publish:
+    name: Publish Reports
+    needs: analyze
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: safety-reports, path: reports/ }
+      - uses: peaceiris/actions-gh-pages@v4
+        with: { github_token: '${{ secrets.GITHUB_TOKEN }}', publish_dir: ./reports }
+
+  pr-comment:
+    name: PR Safety Summary
+    needs: analyze
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: safety-reports, path: reports/ }
+      - uses: marocchino/sticky-pull-request-comment@v2
+        with: { path: reports/summary.md }
